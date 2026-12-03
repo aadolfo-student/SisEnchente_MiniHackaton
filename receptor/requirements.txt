@@ -1,0 +1,2 @@
+# Requer Python >= 3.11 (StrEnum) e PySide6 com QtCharts (PySide6-Addons).
+PySide6>=6.7,<7
