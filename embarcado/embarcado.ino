@@ -8,7 +8,7 @@
 #include "fila_dados.ino"
 
 // LED indicativo de que dados estão sendo enviados
-#define LED 2
+#define LED 4
 
 // Nome da rede Wi-Fi (por enquanto, uma rede padrão)
 #define SSID "AdolfoEU:)"
@@ -17,7 +17,7 @@
 #define Senha "1234abcd"
 
 // Variável do Ultrasom
-Ultrasonic ultrassom(12, 13, 500000UL); // portas de entrada do sensor
+Ultrasonic ultrassom(18, 19, 500000UL); // portas de entrada do sensor; TRIG: 18, ECHO: 19
 WiFiServer server(1024); // cria um servidor na porta 1024
 WiFiClient cliente; // variável do cliente
 SemaphoreHandle_t semaforo;
@@ -109,18 +109,23 @@ void rtos_configurar() {
 void verificar_conexao(void *pv) {
   while(1) {
     if(xSemaphoreTake(semaforo, pdMS_TO_TICKS(1)) == pdTRUE) {
+      char conexao_perdida = 0;
 
       while(WiFi.status() != WL_CONNECTED) {
+        conexao_perdida = 1;
         Serial.println("Tentando reconectar a rede...");
         vTaskDelay(pdMS_TO_TICKS(1500));
       }
 
       while(!cliente.connected()) {
+        conexao_perdida = 1;
         Serial.print("Tentando conectar a um cliente...\nIP:");
         Serial.println(WiFi.localIP());
         cliente = server.available();
         vTaskDelay(pdMS_TO_TICKS(1500));
       }
+
+      if(conexao_perdida){ clear(&fila); }
 
       xSemaphoreGive(semaforo);
       vTaskDelay(pdMS_TO_TICKS(1000));
@@ -131,19 +136,25 @@ void verificar_conexao(void *pv) {
 void enviar_dados(void *pv) {
   while(1) {
     if(xSemaphoreTake(semaforo, pdMS_TO_TICKS(1)) == pdTRUE) {
+      digitalWrite(LED, HIGH);
       Dado d;
 
-      while(pop(&fila, &d)) {
-
-        cliente.print("{\n");
-        cliente.print("  'ultrassom': ");
-        cliente.print(d.ultrassom);
-        cliente.print("\n},");
-        cliente.println();
+      cliente.print("[\n");
+      char primeiro = 1;
+      while (pop(&fila, &d)) {
+          if (!primeiro) cliente.print(",");
+          primeiro = 0;
+          cliente.print("{\n  \"ultrassom\": ");
+          cliente.print(d.ultrassom);
+          cliente.print("\n}");
       }
+      cliente.print("\n]\n");
+
+      cliente.println();
+      digitalWrite(LED, LOW);
 
       xSemaphoreGive(semaforo);
-      vTaskDelay(pdMS_TO_TICKS(1000));
+      vTaskDelay(pdMS_TO_TICKS(3000));
     }
   }
 }
@@ -161,7 +172,7 @@ void coletar_dados(void *pv) {
       }
 
       xSemaphoreGive(semaforo);
-      vTaskDelay(pdMS_TO_TICKS(1000));
+      vTaskDelay(pdMS_TO_TICKS(500));
     }
   }
 }
