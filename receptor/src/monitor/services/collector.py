@@ -33,6 +33,7 @@ class Collector(QObject):
     timing_changed = Signal(str, float)
 
     def __init__(self, repository: Repository, parent: QObject | None = None) -> None:
+        """Carrega os parâmetros persistidos e liga os sinais do cliente."""
         super().__init__(parent)
 
         self._repo = repository
@@ -59,32 +60,40 @@ class Collector(QObject):
 
     @property
     def params(self) -> HydroParams:
+        """Parâmetros em uso, persistidos em ``settings``."""
         return self._params
 
     @property
     def db_path(self):
+        """Caminho do banco SQLite em uso."""
         return self._repo.path
 
     @property
     def is_active(self) -> bool:
+        """Há conexão em andamento ou tentativa de reconexão."""
         return self._client.is_active
 
     @property
     def last_sample_ms(self) -> int:
+        """Instante de chegada (epoch ms) do último lote recebido."""
         return self._last_sample_ms
 
     @property
     def sample_count(self) -> int:
+        """Quantidade de amostras recebidas na sessão atual."""
         return self._sample_count
 
     @property
     def batch_count(self) -> int:
+        """Quantidade de lotes recebidos na sessão atual."""
         return self._batch_count
 
     def initial_samples(self) -> list[Sample]:
+        """Amostras da sessão mais recente para semear o gráfico ao abrir."""
         return self._repo.last_samples(self._params.chart_window)
 
     def connect_to(self, ip: str, port: int) -> None:
+        """Conecta ao ESP e persiste a porta escolhida pelo usuário."""
         if int(port) != self._params.esp_port:
             self._params = replace(self._params, esp_port=int(port))
             self._repo.save_params(self._params)
@@ -92,9 +101,14 @@ class Collector(QObject):
         self._client.connect_to(ip, port)
 
     def disconnect(self) -> None:
+        """Encerra a conexão e a sessão atual."""
         self._client.disconnect_from_host()
 
     def apply_params(self, params: HydroParams) -> list[str]:
+        """Valida, persiste e aplica os parâmetros; reavalia a janela aberta.
+
+        Devolve a lista de erros de validação (vazia quando aplicado).
+        """
         errors = validate_params(params)
         if errors:
             return errors
@@ -117,12 +131,15 @@ class Collector(QObject):
         return []
 
     def shutdown(self) -> None:
+        """Encerra a sessão; chamado ao fechar a aplicação."""
         self._client.disconnect_from_host()
 
     def _on_state_changed(self, status: str, detail: str) -> None:
+        """Reemite o estado do cliente para a interface."""
         self.state_changed.emit(status, detail)
 
     def _on_session_started(self, ip: str, port: int, t0_ms: int) -> None:
+        """Cria a sessão no banco e reinicia relógios e estatísticas."""
         self._connection_id = self._repo.start_connection(
             ip, port, t0_ms, self._params.timestamp_mode
         )
@@ -150,6 +167,7 @@ class Collector(QObject):
         self.timing_changed.emit(self._params.timestamp_mode.value, 0.0)
 
     def _on_session_ended(self, reason: str) -> None:
+        """Fecha a sessão no banco e descarta o estado corrente."""
         if self._connection_id is not None:
             self._repo.finish_connection(
                 self._connection_id, config.now_ms(), reason
@@ -159,6 +177,7 @@ class Collector(QObject):
         self._shadow = None
 
     def _on_frame_received(self, distances: list[float], received_at_ms: int) -> None:
+        """Persiste o lote, atualiza o diagnóstico e dispara a avaliação."""
         if self._connection_id is None or self._clock is None or not distances:
             return
 
@@ -205,6 +224,7 @@ class Collector(QObject):
 
     @staticmethod
     def _other_mode(mode: TimestampMode) -> TimestampMode:
+        """Devolve o modo de timestamp alternativo (usado no desvio médio)."""
         return (
             TimestampMode.BATCH
             if mode is TimestampMode.INDEX
@@ -212,6 +232,7 @@ class Collector(QObject):
         )
 
     def _is_outlier(self, distance: float) -> bool:
+        """Indica se a leitura deve ser ignorada pela avaliação."""
         if distance <= 0.0:
             return True
         return (
@@ -220,6 +241,7 @@ class Collector(QObject):
         )
 
     def _evaluate(self, now_ms: int) -> None:
+        """Avalia a janela corrente e grava a predição quando o estado muda."""
         if self._connection_id is None:
             return
 

@@ -14,6 +14,7 @@ class HistoryChart(QWidget):
     """Exibe a distância das últimas N amostras em função do tempo."""
 
     def __init__(self, limit: int = 30, parent: QWidget | None = None) -> None:
+        """Monta série, eixos, visualização e o controle de inversão."""
         super().__init__(parent)
 
         self._limit = max(1, int(limit))
@@ -56,6 +57,7 @@ class HistoryChart(QWidget):
         self.set_limit(self._limit)
 
     def set_limit(self, limit: int) -> None:
+        """Muda a janela de pontos, descarta excedentes e reajusta o título."""
         self._limit = max(1, int(limit))
         excess = len(self._points) - self._limit
         if excess > 0:
@@ -64,10 +66,12 @@ class HistoryChart(QWidget):
         self._rebuild()
 
     def clear(self) -> None:
+        """Remove todos os pontos exibidos."""
         self._points.clear()
         self._rebuild()
 
     def add_samples(self, samples: list[Sample]) -> None:
+        """Acrescenta amostras respeitando o limite de pontos."""
         for sample in samples:
             self._points.append(
                 (int(sample.sample_time_ms), float(sample.distance_cm))
@@ -77,16 +81,19 @@ class HistoryChart(QWidget):
         self._rebuild()
 
     def fill(self, samples: list[Sample]) -> None:
+        """Substitui o conteúdo atual pelo conjunto informado."""
         self.clear()
         self.add_samples(samples)
 
     def _rebuild(self) -> None:
+        """Reconstrói a série a partir da lista de pontos."""
         self._series.clear()
         for time_ms, value in self._points:
             self._series.append(float(time_ms), value)
         self._apply_axes()
 
     def _apply_axes(self) -> None:
+        """Ajusta as faixas dos eixos ao conjunto atual de pontos."""
         if not self._points:
             self._axis_y.setRange(0.0, 100.0)
             now = QDateTime.currentDateTime()

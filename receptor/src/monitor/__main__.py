@@ -14,6 +14,7 @@ from .ui.main_window import MainWindow
 
 
 def _parse_args(argv: list[str]) -> tuple[list[str], Path]:
+    """Extrai ``--db`` de ``argv``; devolve args do Qt e caminho do banco."""
     db_path = config.default_db_path()
     rest = [argv[0]] if argv else ["-m"]
     index = 1
@@ -35,6 +36,7 @@ def _parse_args(argv: list[str]) -> tuple[list[str], Path]:
 
 
 def main(argv: list[str] | None = None) -> int:
+    """Cria a aplicação, abre o banco e executa o loop do Qt."""
     args = list(sys.argv if argv is None else argv)
     qt_argv, db_path = _parse_args(args)
 

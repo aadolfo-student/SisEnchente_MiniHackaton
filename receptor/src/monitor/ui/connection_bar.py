@@ -69,6 +69,7 @@ class ConnectionBar(QWidget):
     disconnect_requested = Signal()
 
     def __init__(self, default_port: int = 1024, parent: QWidget | None = None) -> None:
+        """Monta os controles e inicia o timer de frescor."""
         super().__init__(parent)
 
         self._status = ConnectionStatus.DISCONNECTED
@@ -120,6 +121,7 @@ class ConnectionBar(QWidget):
         self.set_status(ConnectionStatus.DISCONNECTED.value, "")
 
     def set_status(self, status_value: str, detail: str) -> None:
+        """Atualiza cor, texto do botão e mensagem do estado do enlace."""
         try:
             status = ConnectionStatus(status_value)
         except ValueError:
@@ -136,21 +138,26 @@ class ConnectionBar(QWidget):
         self._refresh_enabled()
 
     def set_port(self, port: int) -> None:
+        """Ajusta a porta exibida sem emitir sinais."""
         self._port.blockSignals(True)
         self._port.setValue(int(port))
         self._port.blockSignals(False)
 
     def port(self) -> int:
+        """Porta atualmente selecionada na barra."""
         return self._port.value()
 
     def set_last_sample_ms(self, value: int) -> None:
+        """Registra a chegada do último lote para o contador de frescor."""
         self._last_sample_ms = int(value)
 
     def _refresh_enabled(self) -> None:
+        """Habilita o botão conforme o estado e a validade do endereço."""
         active = self._status in _ACTIVE_STATES
         self._button.setEnabled(active or is_valid_host(self._ip.text()))
 
     def _on_clicked(self) -> None:
+        """Conecta ou desconecta conforme o estado atual do enlace."""
         if self._status in _ACTIVE_STATES:
             self.disconnect_requested.emit()
             return
@@ -160,6 +167,7 @@ class ConnectionBar(QWidget):
         self.connect_requested.emit(address, self._port.value())
 
     def _tick(self) -> None:
+        """Atualiza o texto com a idade da última coleta."""
         if self._last_sample_ms <= 0:
             self._fresh.setText("sem coletas nesta sessão")
             return

@@ -23,6 +23,7 @@ _TITLES = {
 
 
 def _fmt(value: float) -> str:
+    """Formata um número com uma casa decimal e vírgula."""
     return f"{value:.1f}".replace(".", ",")
 
 
@@ -30,6 +31,7 @@ class StateCard(QFrame):
     """Exibe estado, taxa e distância da última avaliação."""
 
     def __init__(self, parent: QWidget | None = None) -> None:
+        """Cria os rótulos e aplica o estado inicial."""
         super().__init__(parent)
         self.setObjectName("stateCard")
         self.setMinimumHeight(170)
@@ -63,6 +65,7 @@ class StateCard(QFrame):
         self.set_evaluation(None)
 
     def set_evaluation(self, evaluation: Evaluation | None) -> None:
+        """Atualiza textos, cores e tooltip conforme a avaliação recebida."""
         if evaluation is None:
             state = PredictionState.UNKNOWN
             rate_text = "taxa --"

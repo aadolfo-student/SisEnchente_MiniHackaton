@@ -135,6 +135,7 @@ class Repository:
     """Acesso ao banco SQLite da aplicação."""
 
     def __init__(self, db_path: str | Path) -> None:
+        """Abre (ou cria) o banco, aplica PRAGMAs e roda as migrações."""
         self._path = Path(db_path)
         self._path.parent.mkdir(parents=True, exist_ok=True)
         self._conn = sqlite3.connect(str(self._path))
@@ -146,12 +147,15 @@ class Repository:
 
     @property
     def path(self) -> Path:
+        """Caminho do arquivo SQLite em uso."""
         return self._path
 
     def close(self) -> None:
+        """Fecha a conexão com o banco."""
         self._conn.close()
 
     def _migrate(self) -> None:
+        """Cria o schema e atualiza ``schema_version`` de forma idempotente."""
         self._conn.executescript(SCHEMA_SQL)
         row = self._conn.execute("SELECT version FROM schema_version").fetchone()
         if row is None:
@@ -166,6 +170,7 @@ class Repository:
         self._ensure_default_settings()
 
     def _ensure_default_settings(self) -> None:
+        """Semeia os parâmetros ausentes sem sobrescrever valores do usuário."""
         defaults = params_to_dict(HydroParams())
         stamp = now_ms()
         with self._conn:
@@ -177,10 +182,12 @@ class Repository:
                 )
 
     def load_params(self) -> HydroParams:
+        """Lê os parâmetros gravados, completando chaves ausentes com defaults."""
         rows = self._conn.execute("SELECT key, value FROM settings").fetchall()
         return params_from_mapping({row["key"]: row["value"] for row in rows})
 
     def save_params(self, params: HydroParams) -> None:
+        """Grava (upsert) todos os parâmetros em uma única transação."""
         stamp = now_ms()
         with self._conn:
             for key, value in params_to_dict(params).items():
@@ -194,6 +201,7 @@ class Repository:
     def start_connection(
         self, esp_ip: str, port: int, started_at_ms: int, time_mode: TimestampMode
     ) -> int:
+        """Registra o início de uma sessão e devolve o id gerado."""
         with self._conn:
             cursor = self._conn.execute(
                 "INSERT INTO connection (esp_ip, port, started_at_ms, time_mode)"
@@ -203,6 +211,7 @@ class Repository:
         return int(cursor.lastrowid)
 
     def finish_connection(self, connection_id: int, ended_at_ms: int, reason: str) -> None:
+        """Marca a sessão como encerrada; não sobrescreve um fim já gravado."""
         with self._conn:
             self._conn.execute(
                 "UPDATE connection SET ended_at_ms = ?, end_reason = ?"
@@ -211,6 +220,7 @@ class Repository:
             )
 
     def insert_batch(self, samples: list[Sample]) -> None:
+        """Insere um lote de amostras em uma única transação."""
         rows = [
             (
                 sample.connection_id,
@@ -235,12 +245,14 @@ class Repository:
             )
 
     def latest_connection_id(self) -> int | None:
+        """Id da sessão mais recente, ou ``None`` se o banco está vazio."""
         row = self._conn.execute(
             "SELECT id FROM connection ORDER BY id DESC LIMIT 1"
         ).fetchone()
         return int(row["id"]) if row is not None else None
 
     def last_sample_id(self, connection_id: int) -> int | None:
+        """Id da última amostra gravada na sessão, ou ``None``."""
         row = self._conn.execute(
             "SELECT id FROM sample WHERE connection_id = ? ORDER BY id DESC LIMIT 1",
             (int(connection_id),),
@@ -248,6 +260,7 @@ class Repository:
         return int(row["id"]) if row is not None else None
 
     def samples_since(self, connection_id: int, since_ms: int) -> list[Sample]:
+        """Amostras da sessão com tempo inferido ``>= since_ms``, em ordem."""
         rows = self._conn.execute(
             "SELECT * FROM sample WHERE connection_id = ? AND sample_time_ms >= ?"
             " ORDER BY sample_time_ms ASC, id ASC",
@@ -256,6 +269,10 @@ class Repository:
         return [self._row_to_sample(row) for row in rows]
 
     def last_samples(self, limit: int = 30, connection_id: int | None = None) -> list[Sample]:
+        """Últimas ``limit`` amostras em ordem cronológica.
+
+        Sem ``connection_id``, usa a sessão mais recente.
+        """
         target = self.latest_connection_id() if connection_id is None else connection_id
         if target is None:
             return []
@@ -272,6 +289,7 @@ class Repository:
         evaluation: Evaluation,
         params: HydroParams,
     ) -> None:
+        """Grava a predição junto de um snapshot dos parâmetros usados."""
         with self._conn:
             self._conn.execute(
                 "INSERT INTO prediction (connection_id, last_sample_id, evaluated_at_ms,"
@@ -291,6 +309,7 @@ class Repository:
 
     @staticmethod
     def _row_to_sample(row: sqlite3.Row) -> Sample:
+        """Converte uma linha da tabela ``sample`` em ``Sample``."""
         return Sample(
             connection_id=int(row["connection_id"]),
             seq=int(row["seq"]),

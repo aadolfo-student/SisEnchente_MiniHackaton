@@ -92,15 +92,18 @@ class ValueSource:
     """Fornece os valores de um replay conforme a política de fim."""
 
     def __init__(self, values: list[float], on_end: str = "hold") -> None:
+        """Guarda uma cópia dos valores e a política de fim da lista."""
         self._values = list(values)
         self._on_end = on_end
         self._index = 0
 
     @property
     def consumed(self) -> int:
+        """Quantos valores da lista já foram consumidos."""
         return self._index
 
     def next_value(self) -> float | None:
+        """Próximo valor do replay, conforme a política de fim."""
         if self._index < len(self._values):
             value = self._values[self._index]
             self._index += 1
@@ -124,6 +127,7 @@ class ScenarioSource:
         interval_s: float,
         rng: random.Random,
     ) -> None:
+        """Configura cenário, taxa (cm/s), intervalo e gerador aleatório."""
         self._scenario = scenario
         self._rate = rate_cm_s
         self._interval_s = interval_s
@@ -132,9 +136,11 @@ class ScenarioSource:
 
     @property
     def consumed(self) -> int:
+        """Quantidade de amostras já geradas pelo cenário."""
         return self._index
 
     def next_value(self) -> float | None:
+        """Gera a distância do próximo instante do cenário."""
         elapsed = self._index * self._interval_s
         self._index += 1
 
@@ -150,6 +156,7 @@ class ScenarioSource:
 
 
 def format_number(value: float) -> str:
+    """Formata sem zeros à direita, usando inteiro quando possível."""
     if float(value).is_integer():
         return str(int(value))
     return f"{value:.3f}".rstrip("0").rstrip(".")
@@ -179,6 +186,7 @@ def _serve_client(
     flush_s: float,
     args: argparse.Namespace,
 ) -> None:
+    """Amostra e envia lotes enquanto o cliente permanecer conectado."""
     pending: list[float] = []
     next_sample = time.monotonic()
     next_flush = next_sample + flush_s
@@ -234,6 +242,7 @@ def serve(
     source_factory,
     args: argparse.Namespace,
 ) -> int:
+    """Abre o servidor e atende um cliente por vez."""
     interval_s = interval_ms / 1000.0
     flush_s = flush_ms / 1000.0
 
@@ -270,6 +279,7 @@ def serve(
 
 
 def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
+    """Lê e valida os argumentos de linha de comando."""
     parser = argparse.ArgumentParser(
         description="Simulador TCP do ESP32 (servidor de amostras)."
     )
@@ -318,6 +328,7 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
 
 
 def main(argv: list[str] | None = None) -> int:
+    """Monta a fonte de dados e inicia o servidor TCP."""
     args = parse_args(argv)
     rng = random.Random(args.seed)
 

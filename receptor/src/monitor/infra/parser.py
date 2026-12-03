@@ -15,15 +15,18 @@ class FrameReader:
     """Converte o stream TCP em lotes de distâncias."""
 
     def __init__(self, max_buffer: int = 65536) -> None:
+        """Inicializa o leitor com o limite de buffer informado (bytes)."""
         self._max_buffer = max_buffer
         self._text = ""
         self._warned_trailing = False
 
     def reset(self) -> None:
+        """Descarta dados parciais; use ao encerrar/trocar a conexão."""
         self._text = ""
         self._warned_trailing = False
 
     def feed(self, data: bytes) -> list[list[float]]:
+        """Consome bytes do socket e devolve todos os lotes já completos."""
         if data:
             self._text += data.decode("utf-8", errors="replace")
 
@@ -55,6 +58,7 @@ class FrameReader:
 
     @staticmethod
     def _find_frame_end(text: str) -> int:
+        """Índice do ``]`` que fecha o primeiro array, ou ``-1`` se incompleto."""
         depth = 0
         in_string = False
         escaped = False
@@ -83,6 +87,7 @@ class FrameReader:
         return -1
 
     def _decode(self, raw: str) -> list[float] | None:
+        """Valida um frame e devolve as distâncias; ``None`` se o JSON é inválido."""
         cleaned = _TRAILING_COMMA.sub(r"\1", raw)
         if cleaned != raw and not self._warned_trailing:
             _LOGGER.warning("vírgula final no lote; corrigindo (aviso único por sessão)")

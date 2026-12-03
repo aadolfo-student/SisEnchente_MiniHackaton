@@ -13,12 +13,14 @@ from .parser import FrameReader
 class EspClient(QObject):
     """Enlace TCP com reconexão automática e entrega de lotes."""
 
+    # epoch em ms excede o int de 32 bits do Qt: campos de tempo usam qint64.
     state_changed = Signal(str, str)
     session_started = Signal(str, int, "qint64")
     session_ended = Signal(str)
     frame_received = Signal(list, "qint64")
 
     def __init__(self, parent: QObject | None = None) -> None:
+        """Configura o socket, os timers e o estado inicial do enlace."""
         super().__init__(parent)
 
         self._socket = QTcpSocket(self)
@@ -48,10 +50,12 @@ class EspClient(QObject):
 
     @property
     def status(self) -> ConnectionStatus:
+        """Estado atual do enlace TCP."""
         return self._status
 
     @property
     def is_active(self) -> bool:
+        """Verdadeiro enquanto conecta, está conectado ou tentando reconectar."""
         return self._status in (
             ConnectionStatus.CONNECTING,
             ConnectionStatus.CONNECTED,
@@ -59,6 +63,7 @@ class EspClient(QObject):
         )
 
     def connect_to(self, ip: str, port: int) -> None:
+        """Inicia a conexão e o ciclo de reconexão com ``ip:port``."""
         if self.is_active:
             return
         self._ip = ip.strip()
@@ -68,6 +73,7 @@ class EspClient(QObject):
         self._start_attempt()
 
     def disconnect_from_host(self) -> None:
+        """Encerra a sessão atual e cancela tentativas de reconexão."""
         self._user_stopped = True
         self._retry_timer.stop()
         self._timeout_timer.stop()
@@ -79,6 +85,7 @@ class EspClient(QObject):
         self._set_state(ConnectionStatus.DISCONNECTED, "")
 
     def _safe_abort(self) -> None:
+        """Aborta o socket sem disparar os handlers de falha/desconexão."""
         self._resetting = True
         try:
             self._socket.abort()
@@ -86,6 +93,7 @@ class EspClient(QObject):
             self._resetting = False
 
     def _start_attempt(self) -> None:
+        """Inicia uma tentativa de conexão e arma o timeout de conexão."""
         self._reader.reset()
         self._session_active = False
         self._safe_abort()
@@ -101,6 +109,7 @@ class EspClient(QObject):
         self._timeout_timer.start(config.CONNECT_TIMEOUT_MS)
 
     def _on_connected(self) -> None:
+        """Abre a sessão e emite ``session_started`` com o ``t0`` em ms."""
         if self._resetting:
             return
         self._timeout_timer.stop()
@@ -111,6 +120,7 @@ class EspClient(QObject):
         self.session_started.emit(self._ip, self._port, config.now_ms())
 
     def _on_ready_read(self) -> None:
+        """Alimenta o framer com o que chegou e emite cada lote completo."""
         data = bytes(self._socket.readAll().data())
         if not data:
             return
@@ -118,6 +128,7 @@ class EspClient(QObject):
             self.frame_received.emit(distances, config.now_ms())
 
     def _on_disconnected(self) -> None:
+        """Fecha a sessão (se houver) e agenda nova tentativa."""
         if self._resetting:
             return
         self._timeout_timer.stop()
@@ -133,6 +144,7 @@ class EspClient(QObject):
         self._schedule_retry("conexão perdida")
 
     def _on_error(self, _error: QAbstractSocket.SocketError) -> None:
+        """Agenda reconexão quando a falha ocorre fora de uma sessão ativa."""
         if self._resetting or self._session_active:
             return
         if self._retry_timer.isActive():
@@ -142,6 +154,7 @@ class EspClient(QObject):
         self._schedule_retry(detail)
 
     def _on_connect_timeout(self) -> None:
+        """Aborta a tentativa que não conectou dentro do prazo configurado."""
         if self._socket.state() == QAbstractSocket.SocketState.ConnectedState:
             return
         if self._retry_timer.isActive():
@@ -152,6 +165,7 @@ class EspClient(QObject):
         self._schedule_retry("tempo esgotado ao conectar")
 
     def _schedule_retry(self, reason: str) -> None:
+        """Agenda a próxima tentativa respeitando o limite de tentativas."""
         if self._user_stopped or self._retry_timer.isActive():
             return
 
@@ -167,10 +181,12 @@ class EspClient(QObject):
         self._retry_timer.start(config.RECONNECT_INTERVAL_MS)
 
     def _on_retry(self) -> None:
+        """Executa a tentativa de conexão previamente agendada."""
         if self._user_stopped:
             return
         self._start_attempt()
 
     def _set_state(self, status: ConnectionStatus, detail: str) -> None:
+        """Atualiza o estado interno e notifica os ouvintes."""
         self._status = status
         self.state_changed.emit(status.value, detail)

@@ -4,6 +4,7 @@ from src.monitor.infra.parser import FrameReader
 
 
 def firmware_frame(values: list[int], trailing_comma: bool = True) -> bytes:
+    """Monta um frame no formato antigo, com vírgula final opcional."""
     parts = ["[\n"]
     for index, value in enumerate(values):
         parts.append('{\n  "ultrassom": %d\n}' % value)

@@ -20,6 +20,7 @@ from ..domain.models import HydroParams, TimestampMode
 
 
 def _double(minimum: float, maximum: float, step: float, suffix: str) -> QDoubleSpinBox:
+    """Cria um spin de ponto flutuante com faixa, passo e sufixo."""
     spin = QDoubleSpinBox()
     spin.setDecimals(1)
     spin.setRange(minimum, maximum)
@@ -29,6 +30,7 @@ def _double(minimum: float, maximum: float, step: float, suffix: str) -> QDouble
 
 
 def _integer(minimum: int, maximum: int, step: int, suffix: str) -> QSpinBox:
+    """Cria um spin inteiro com faixa, passo e sufixo."""
     spin = QSpinBox()
     spin.setRange(minimum, maximum)
     spin.setSingleStep(step)
@@ -42,6 +44,7 @@ class SettingsPanel(QGroupBox):
     apply_requested = Signal(object)
 
     def __init__(self, parent: QWidget | None = None) -> None:
+        """Monta o formulário de parâmetros e os botões de ação."""
         super().__init__("Parâmetros", parent)
 
         self._flood_rise = _double(0.1, 1000.0, 0.1, " cm/min")
@@ -88,6 +91,7 @@ class SettingsPanel(QGroupBox):
         layout.addLayout(buttons)
 
     def load(self, params: HydroParams) -> None:
+        """Preenche os campos a partir de ``params``."""
         self._flood_rise.setValue(params.flood_rise_cm_min)
         self._flood_distance.setValue(params.flood_distance_cm)
         self._drought_fall.setValue(params.drought_fall_cm_min)
@@ -104,6 +108,7 @@ class SettingsPanel(QGroupBox):
             self._mode.setCurrentIndex(index)
 
     def params(self) -> HydroParams:
+        """Lê os campos e monta um ``HydroParams``."""
         return HydroParams(
             flood_rise_cm_min=self._flood_rise.value(),
             flood_distance_cm=self._flood_distance.value(),
@@ -119,9 +124,11 @@ class SettingsPanel(QGroupBox):
         )
 
     def _on_apply(self) -> None:
+        """Emite os parâmetros preenchidos para validação/aplicação."""
         self.apply_requested.emit(self.params())
 
     def _on_restore(self) -> None:
+        """Confirma com o usuário e emite os valores padrão."""
         answer = QMessageBox.question(
             self,
             "Restaurar padrões",

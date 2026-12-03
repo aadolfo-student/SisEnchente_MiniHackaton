@@ -1,3 +1,5 @@
+"""Coloca a raiz de ``receptor/`` no ``sys.path`` para importar ``src`` e ``tools``."""
+
 from __future__ import annotations
 
 import sys

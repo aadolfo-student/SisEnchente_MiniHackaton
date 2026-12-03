@@ -18,6 +18,7 @@ def make_samples(
     step_ms: int = 500,
     outlier_indexes: tuple[int, ...] = (),
 ) -> list[Sample]:
+    """Cria amostras em intervalos regulares a partir de uma lista de distâncias."""
     return [
         Sample(
             connection_id=1,
@@ -33,6 +34,7 @@ def make_samples(
 
 
 def linear(start: float, end: float, count: int = 21) -> list[float]:
+    """Gera ``count`` valores distribuídos linearmente entre ``start`` e ``end``."""
     step = (end - start) / (count - 1)
     return [start + step * index for index in range(count)]
 

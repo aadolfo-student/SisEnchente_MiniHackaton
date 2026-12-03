@@ -17,12 +17,14 @@ from src.monitor.infra.repository import Repository
 
 @pytest.fixture()
 def repo(tmp_path):
+    """Abre um repositório temporário e o fecha ao final do teste."""
     repository = Repository(tmp_path / "monitor.db")
     yield repository
     repository.close()
 
 
 def query(repository: Repository, sql: str, params: tuple = ()) -> list[tuple]:
+    """Executa uma consulta em uma conexão separada, somente leitura."""
     raw = sqlite3.connect(str(repository.path))
     try:
         return raw.execute(sql, params).fetchall()
@@ -38,6 +40,7 @@ def make_sample(
     batch_seq: int = 1,
     outlier: bool = False,
 ) -> Sample:
+    """Monta uma ``Sample`` com tempos e payload consistentes."""
     return Sample(
         connection_id=connection_id,
         seq=seq,

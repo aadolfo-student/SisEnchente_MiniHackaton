@@ -23,6 +23,7 @@ def linear_slope_cm_per_min(points: Sequence[tuple[float, float]]) -> float:
 
 
 def _valid_samples(samples: Sequence[Sample]) -> list[Sample]:
+    """Descarta outliers e ordena as amostras pelo tempo inferido."""
     return sorted(
         (sample for sample in samples if not sample.is_outlier),
         key=lambda sample: sample.sample_time_ms,
@@ -30,7 +31,13 @@ def _valid_samples(samples: Sequence[Sample]) -> list[Sample]:
 
 
 def evaluate(samples: Sequence[Sample], params: HydroParams) -> Evaluation:
-    """Avalia a janela deslizante e devolve o estado de tendência."""
+    """Classifica a tendência da janela deslizante mais recente.
+
+    Descarta outliers, recorta as amostras dentro de ``eval_window_s`` contadas
+    a partir da última válida, ajusta uma reta por mínimos quadrados e aplica os
+    limiares estritos de enchente/seca. Devolve ``indeterminado`` quando há
+    menos de ``min_samples`` amostras válidas na janela.
+    """
     valid = _valid_samples(samples)
     if not valid:
         return Evaluation(PredictionState.UNKNOWN, 0.0, 0.0, 0, 0, 0, ("sem amostras válidas",))
